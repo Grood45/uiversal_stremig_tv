@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Casino Stream - Standalone Iframe</title>
+    <style>
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #000;
+            font-family: Arial, sans-serif;
+        }
+        #casino-stream {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border: none;
+            margin: 0;
+            padding: 0;
+        }
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.88);
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 20px;
+            text-align: center;
+            z-index: 9999;
+        }
+        .loading { font-size: 20px; }
+        .error { font-size: 16px; }
+        .error strong { color: #ff6b6b; }
+        .retry-btn {
+            padding: 8px 18px;
+            border: 1px solid #fff;
+            background: transparent;
+            color: #fff;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .retry-btn:hover { background: rgba(255, 255, 255, 0.12); }
+    </style>
+</head>
+<body>
+    <div class="overlay loading" id="loader">Starting casino stream...</div>
+    <div class="overlay error" id="error" style="display:none;">
+        <div id="error-text"></div>
+        <button class="retry-btn" id="retry-btn" type="button">Retry</button>
+    </div>
+    <iframe
+        id="casino-stream"
+        title="Live Casino Stream"
+        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+        allowfullscreen>
+    </iframe>
+
+    <script>
+        // Get eventId from URL query parameter, or use default
+        const urlParams = new URLSearchParams(window.location.search);
+        const eventId = (urlParams.get('eventId') || '99.0030').trim();
+
+        // Same-origin backend proxy endpoint (avoids browser CORS errors)
+        const STREAM_API = '/api/casino/stream/';
+
+        const iframe = document.getElementById('casino-stream');
+        const loader = document.getElementById('loader');
+        const errorDiv = document.getElementById('error');
+        const errorText = document.getElementById('error-text');
+        const retryBtn = document.getElementById('retry-btn');
+
+        let isLoading = false;
+
+        // Safe cross-origin message listener on window (not iframe.contentWindow)
+        window.addEventListener('message', (e) => {
+            if (e.source !== iframe.contentWindow) return;
+            const msg = e.data;
+            const isReady =
+                (msg && typeof msg === 'object' && (msg.type === 'init' || msg.ok === true || Boolean(msg.state))) ||
+                (typeof msg === 'string' && (msg.includes('ok') || msg.includes('state') || msg.includes('init')));
+            if (isReady) {
+                loader.style.display = 'none';
+            }
+        });
+
+        iframe.addEventListener('load', () => {
+            if (iframe.src && iframe.src !== 'about:blank') {
+                loader.style.display = 'none';
+            }
+        });
+
+        iframe.addEventListener('error', () => {
+            showError('Failed to load stream player. Please try again.');
+        });
+
+        retryBtn.addEventListener('click', initStream);
+
+        async function initStream() {
+            if (isLoading) return;
+            if (!eventId) {
+                showError('Invalid eventId parameter.');
+                return;
+            }
+
+            isLoading = true;
+            showLoader();
+
+            try {
+                const response = await fetch(STREAM_API + encodeURIComponent(eventId), {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store'
+                });
+
+                const data = await response.json().catch(() => ({}));
+
+                if (!response.ok || !data.success) {
+                    showError('Stream not available: ' + (data.error || ('HTTP ' + response.status)));
+                    return;
+                }
+
+                const watchUrl = data.watchUrl;
+                if (!watchUrl) {
+                    showError('No watch URL received from API.');
+                    return;
+                }
+
+                let parsedUrl;
+                try {
+                    parsedUrl = new URL(watchUrl);
+                } catch (_) {
+                    showError('Invalid watch URL received from API.');
+                    return;
+                }
+
+                if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+                    showError('Unsupported stream URL protocol.');
+                    return;
+                }
+
+                iframe.src = parsedUrl.toString();
+            } catch (err) {
+                showError('Error connecting to API: ' + (err && err.message ? err.message : 'Unknown error'));
+            } finally {
+                isLoading = false;
+            }
+        }
+
+        function showLoader() {
+            loader.style.display = 'flex';
+            errorDiv.style.display = 'none';
+        }
+
+        function showError(message) {
+            loader.style.display = 'none';
+            errorDiv.style.display = 'flex';
+            errorText.textContent = '';
+            const label = document.createElement('strong');
+            label.textContent = 'Error: ';
+            errorText.appendChild(label);
+            errorText.appendChild(document.createTextNode(String(message)));
+        }
+
+        initStream();
+    </script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Universe Casino Live Player</title>
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #111;
+    color: #fff;
+    font-family: Arial, sans-serif;
+    padding: 16px;
+}
+
+.controls {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto 16px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.controls input {
+    padding: 10px 12px;
+    border: 1px solid #333;
+    border-radius: 6px;
+    background: #1d1d1d;
+    color: #fff;
+    font-size: 14px;
+    outline: none;
+}
+
+.controls input:focus {
+    border-color: #4f9cf9;
+}
+
+#game-input {
+    width: 170px;
+}
+
+#token-input {
+    flex: 1;
+    min-width: 220px;
+}
+
+.controls button {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+#load-btn {
+    background: #2563eb;
+    color: #fff;
+}
+
+#load-btn:hover {
+    background: #1d4ed8;
+}
+
+#clear-btn {
+    background: #333;
+    color: #eee;
+}
+
+#clear-btn:hover {
+    background: #444;
+}
+
+.status {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto 12px;
+    font-size: 13px;
+    color: #aaa;
+    min-height: 18px;
+    text-align: center;
+}
+
+.player-wrapper {
+    --crop-top: 56px;
+    width: 100%;
+    max-width: 430px;
+    height: 245px;
+    margin: 0 auto;
+    overflow: hidden;
+    position: relative;
+    background: #000;
+    border: 1px solid #262626;
+    border-radius: 8px;
+}
+
+.player-wrapper iframe {
+    position: absolute;
+    top: calc(-1 * var(--crop-top));
+    left: 0;
+    width: 100%;
+    height: 1000px;
+    border: none;
+}
+
+.placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #777;
+    font-size: 15px;
+    text-align: center;
+    padding: 20px;
+}
+
+@media (max-width: 600px) {
+    body {
+        padding: 10px;
+    }
+
+    #game-input {
+        width: 100%;
+    }
+
+    .player-wrapper {
+        max-width: 100%;
+        height: 235px;
+    }
+}
+</style>
+</head>
+<body>
+
+<form class="controls" id="player-form">
+    <input
+        type="text"
+        id="game-input"
+        value="teen-patti"
+        placeholder="Game slug (e.g. teen-patti)"
+        aria-label="Game slug"
+        required>
+    <input
+        type="text"
+        id="token-input"
+        placeholder="Paste valid token here..."
+        aria-label="Token"
+        required>
+    <button type="submit" id="load-btn">Load Player</button>
+    <button type="button" id="clear-btn">Clear</button>
+</form>
+
+<div class="status" id="status">Token daalkar "Load Player" click karein.</div>
+
+<div class="player-wrapper">
+    <div class="placeholder" id="placeholder">Player yahan load hoga</div>
+    <iframe
+        id="player-frame"
+        title="Universe Casino Live Player"
+        allow="autoplay; fullscreen; picture-in-picture"
+        allowfullscreen
+        style="display: none;">
+    </iframe>
+</div>
+
+<script>
+const form = document.getElementById('player-form');
+const gameInput = document.getElementById('game-input');
+const tokenInput = document.getElementById('token-input');
+const clearBtn = document.getElementById('clear-btn');
+const statusEl = document.getElementById('status');
+const placeholder = document.getElementById('placeholder');
+const iframe = document.getElementById('player-frame');
+
+function loadPlayer() {
+    const game = gameInput.value.trim();
+    let token = tokenInput.value.trim();
+
+    // If user pastes extra query/hash params like "...token&hideSplash=true", extract only the token
+    if (token.startsWith('#t=')) {
+        token = token.slice(3);
+    }
+    if (token.includes('&')) {
+        token = token.split('&')[0].trim();
+    }
+
+    if (!game || !/^[a-zA-Z0-9_-]+$/.test(game)) {
+        statusEl.textContent = 'Valid game slug dalein (e.g. teen-patti).';
+        return;
+    }
+
+    if (!token) {
+        statusEl.textContent = 'Token required hai.';
+        return;
+    }
+
+    const url = 'https://universe.igames.cloud/game/' +
+        encodeURIComponent(game) +
+        '#t=' + encodeURIComponent(token) +
+        '&hideSplash=true';
+
+    iframe.src = url;
+    iframe.style.display = 'block';
+    placeholder.style.display = 'none';
+    statusEl.textContent = 'Loaded game: ' + game;
+}
+
+form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    loadPlayer();
+});
+
+clearBtn.addEventListener('click', () => {
+    tokenInput.value = '';
+    iframe.src = 'about:blank';
+    iframe.style.display = 'none';
+    placeholder.style.display = 'flex';
+    statusEl.textContent = 'Cleared. Naya token daalkar "Load Player" click karein.';
+});
+
+// Support optional URL query params: ?game=teen-patti&t=YOUR_TOKEN
+const params = new URLSearchParams(window.location.search);
+if (params.get('game')) {
+    gameInput.value = params.get('game').trim();
+}
+if (params.get('t')) {
+    tokenInput.value = params.get('t').trim();
+    loadPlayer();
+}
+</script>
+
+</body>
+</html>
