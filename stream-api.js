@@ -29,6 +29,7 @@ console.log('========================\n');
 
 // Parse JSON bodies
 app.use(express.json());
+app.use('/nav-iframe', require('./nav-iframe'));
 
 const STANDALONE_IFRAME_PATH = path.join(__dirname, 'standalone-iframe.html');
 const UNIVERSAL_STREAM_API_HOST = 'universalapi.fancyresult.online';
